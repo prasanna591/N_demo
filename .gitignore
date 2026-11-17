@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+*.log
+.env
+.idea/
+ios/Pods/
+android/.gradle/
+android/app/build/
+dist/
+build/
