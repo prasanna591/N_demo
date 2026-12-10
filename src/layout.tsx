@@ -4,15 +4,15 @@ import { Animated, Modal, Platform, Pressable, ScrollView, View } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { initials, type Salon, type Tab } from "./api";
 import { useNaturals } from "./context";
+import { DEMO_MODE } from "./http";
 import { fonts, radius, spacing, type Section } from "./theme";
 import { Body, BrandMark, Button, Divider, Display, Eyebrow, IconButton } from "./ui";
 
 const NAV: { tab: Tab; label: string }[] = [
   { tab: "Home", label: "Home" },
-  { tab: "Explore", label: "Services" },
   { tab: "Bookings", label: "Bookings" },
-  { tab: "Salons", label: "Branches" },
-  { tab: "Reviews", label: "Reviews" },
+  { tab: "Explore", label: "Discover" },
+  { tab: "Rewards", label: "Rewards" },
   { tab: "Profile", label: "Profile" },
 ];
 
@@ -20,7 +20,7 @@ const NAV: { tab: Tab; label: string }[] = [
 function screenTitle(tab: Tab) {
   const titles: Record<Tab, string> = {
     Home: "Home",
-    Explore: "Services",
+    Explore: "Discover",
     Salons: "Branches",
     Bookings: "Bookings",
     Offers: "Offers",
@@ -29,6 +29,9 @@ function screenTitle(tab: Tab) {
     Admin: "Admin",
     Reviews: "Reviews",
     TryOn: "Try-On",
+    Rewards: "Rewards",
+    Assistant: "Beauty Assistant",
+    Notifications: "Notifications",
   };
   return titles[tab] ?? "Naturals";
 }
@@ -225,6 +228,7 @@ export function BranchSelector() {
             alignItems: "center",
             paddingTop: bp.isMobile ? 48 : 24,
             paddingHorizontal: bp.isMobile ? 0 : 24,
+            paddingBottom: bp.isMobile ? insets.bottom : 0,
           }}
         >
           <Pressable
@@ -237,7 +241,7 @@ export function BranchSelector() {
             style={{
               width: "100%",
               maxWidth: bp.isMobile ? undefined : 580,
-              maxHeight: bp.isMobile ? "88%" : "84%",
+              maxHeight: bp.isMobile ? "85%" : "84%",
               backgroundColor: t.surface,
               borderWidth: 1,
               borderColor: t.border,
@@ -308,10 +312,9 @@ export function BranchSelector() {
             <Divider />
             <ScrollView
               showsVerticalScrollIndicator={false}
-              style={{ flexShrink: 1 }}
               contentContainerStyle={{
                 padding: bp.isMobile ? 16 : 20,
-                paddingBottom: Math.max(insets.bottom, 12) + 18,
+                paddingBottom: Math.max(insets.bottom, 20) + 24,
               }}
             >
               <View style={{ gap: 10 }}>
@@ -466,7 +469,7 @@ function HeaderBackButton() {
 }
 
 export function Header() {
-  const { t, bp, tab, go, user, openAuth, canGoBack, goBack, bookingOpen } = useNaturals();
+  const { t, bp, tab, go, user, openAuth, canGoBack, goBack, bookingOpen, demoMode, resetDemoData, unreadCount } = useNaturals();
   const sticky =
     Platform.OS === "web"
       ? ({ position: "sticky", top: 0, zIndex: 60 } as unknown as object)
@@ -474,7 +477,6 @@ export function Header() {
 
   return (
     <>
-      <BranchSelector />
       <View
         style={[
           {
@@ -525,6 +527,36 @@ export function Header() {
           </View>
 
           <View style={{ flexDirection: "row", alignItems: "center", gap: bp.isMobile ? 6 : 13, flexShrink: 0 }}>
+            {user ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+                onPress={() => go("Notifications")}
+                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+              >
+                <Ionicons name="notifications-outline" size={21} color={t.ink} />
+                {unreadCount > 0 ? (
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: 2,
+                      right: 2,
+                      minWidth: 17,
+                      height: 17,
+                      borderRadius: 9,
+                      backgroundColor: t.primary,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingHorizontal: 4,
+                    }}
+                  >
+                    <Body size={9} weight="700" color={t.primaryText}>
+                      {unreadCount > 9 ? "9+" : String(unreadCount)}
+                    </Body>
+                  </View>
+                ) : null}
+              </Pressable>
+            ) : null}
             <SectionSwitch compact={bp.isMobile} />
 
             {user ? (
@@ -568,6 +600,40 @@ export function Header() {
             )}
           </View>
         </View>
+        {DEMO_MODE && demoMode ? (
+          <View style={{ backgroundColor: t.primarySoft, borderTopWidth: 1, borderTopColor: t.border }}>
+            <View
+              style={{
+                maxWidth: 1200,
+                width: "100%",
+                alignSelf: "center",
+                paddingHorizontal: bp.gutter,
+                paddingVertical: 5,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+              }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
+                <Ionicons name="flask-outline" size={13} color={t.primary} />
+                <Body size={10.5} weight="700" color={t.primary} numberOfLines={1}>
+                  Demo mode · offline sample data saved on this device
+                </Body>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Reset demo data to the original sample set"
+                onPress={() => void resetDemoData()}
+                style={{ minHeight: 28, justifyContent: "center", paddingHorizontal: 8, borderRadius: radius.pill }}
+              >
+                <Body size={10.5} weight="700" color={t.primary} style={{ textDecorationLine: "underline" }}>
+                  Reset demo
+                </Body>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
       </View>
     </>
   );
@@ -705,9 +771,9 @@ export function BottomNav() {
   if (bp.isDesktop) return null;
   const items: { tab: Tab; label: string; icon: keyof typeof Ionicons.glyphMap; activeIcon: keyof typeof Ionicons.glyphMap }[] = [
     { tab: "Home", label: "Home", icon: "home-outline", activeIcon: "home" },
-    { tab: "Explore", label: "Services", icon: "sparkles-outline", activeIcon: "sparkles" },
     { tab: "Bookings", label: "Bookings", icon: "calendar-outline", activeIcon: "calendar" },
-    { tab: "Salons", label: "Branches", icon: "storefront-outline", activeIcon: "storefront" },
+    { tab: "Explore", label: "Discover", icon: "compass-outline", activeIcon: "compass" },
+    { tab: "Rewards", label: "Rewards", icon: "gift-outline", activeIcon: "gift" },
     { tab: "Profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
   ];
   const glass = GLASS_NAV[t.section];
@@ -766,7 +832,11 @@ export function BottomNav() {
           <BottomNavItem
             key={item.tab}
             item={item}
-            active={tab === item.tab}
+            active={
+              tab === item.tab ||
+              (item.tab === "Profile" && (tab === "Notifications" || tab === "Assistant" || tab === "Reviews" || tab === "About")) ||
+              (item.tab === "Explore" && (tab === "Salons" || tab === "Offers" || tab === "TryOn"))
+            }
             glass={glass}
             onPress={() => go(item.tab)}
           />

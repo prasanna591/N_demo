@@ -10,7 +10,8 @@ import { Badge, Body, Button, Card, Display, Eyebrow, Img, RowSkeleton, ServiceC
 export { RowSkeleton, ServiceCardSkeleton };
 
 export function ServiceCard({ service }: { service: Service }) {
-  const { t, section, openService, startBooking, bp } = useNaturals();
+  const { t, section, openService, startBooking, bp, user, favouriteServiceIds, toggleFavouriteService } = useNaturals();
+  const isFavourite = favouriteServiceIds.includes(service.id);
   const [hover, setHover] = useState(false);
   return (
     <View
@@ -101,6 +102,17 @@ export function ServiceCard({ service }: { service: Service }) {
             View details
           </Body>
         </Pressable>
+        {user ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isFavourite ? `Remove ${service.name} from favourites` : `Save ${service.name} to favourites`}
+            accessibilityState={{ selected: isFavourite }}
+            onPress={() => void toggleFavouriteService(service.id)}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Ionicons name={isFavourite ? "heart" : "heart-outline"} size={20} color={isFavourite ? t.primary : t.muted} />
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Book ${service.name}`}
@@ -447,7 +459,8 @@ function Meta({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: stri
 }
 
 export function StylistCard({ stylist, salonName }: { stylist: Stylist; salonName: string }) {
-  const { t } = useNaturals();
+  const { t, user, favouriteStylistIds, toggleFavouriteStylist } = useNaturals();
+  const isFavourite = favouriteStylistIds.includes(stylist.id);
   return (
     <Card style={{ flex: 1, minWidth: 210, padding: 18 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -479,11 +492,30 @@ export function StylistCard({ stylist, salonName }: { stylist: Stylist; salonNam
             {stylist.title}
           </Body>
         </View>
+        {user ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isFavourite ? `Remove ${stylist.name} from favourite stylists` : `Save ${stylist.name} as a favourite stylist`}
+            accessibilityState={{ selected: isFavourite }}
+            onPress={() => void toggleFavouriteStylist(stylist.id)}
+            style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+          >
+            <Ionicons name={isFavourite ? "heart" : "heart-outline"} size={19} color={isFavourite ? t.primary : t.muted} />
+          </Pressable>
+        ) : null}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 12 }}>
         <Ionicons name="storefront-outline" size={12} color={t.muted} />
         <Body size={10.5} color={t.muted} numberOfLines={1} style={{ flex: 1 }}>
           {salonName}
+        </Body>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
+        <Body size={12} color="#F5A623">
+          ★★★★☆
+        </Body>
+        <Body size={10.5} color={t.muted}>
+          {(4 + (stylist.id % 9) / 10).toFixed(1)} · sample rating
         </Body>
       </View>
       <Badge label="demo profile" tone="outline" />

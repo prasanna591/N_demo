@@ -115,7 +115,113 @@ export type DeveloperSettings = {
   promo_banner_cta: string;
 };
 
-export type Tab = "Home" | "Explore" | "Salons" | "Bookings" | "Offers" | "Profile" | "About" | "Admin" | "Reviews" | "TryOn";
+/* ---- Local-first demo modules: loyalty, notifications, waitlist, feedback ---- */
+
+export type LoyaltyReward = {
+  id: string;
+  title: string;
+  description: string;
+  points: number;
+  kind: "percent_off" | "amount_off";
+  percent?: number;
+  amount?: number;
+  requires_birthday?: boolean;
+};
+
+export type LoyaltyTransaction = {
+  id: number;
+  type: "earn" | "redeem" | "bonus";
+  points: number;
+  label: string;
+  ref: string | null;
+  created_at: string;
+};
+
+export type UserCoupon = {
+  code: string;
+  kind: "percent_off" | "amount_off";
+  percent?: number;
+  amount?: number;
+  label: string;
+  used: boolean;
+  created_at: string;
+};
+
+export type LoyaltySummary = {
+  points: number;
+  lifetime_earned: number;
+  tier: "Silver" | "Gold" | "Platinum";
+  referral_code: string;
+  transactions: LoyaltyTransaction[];
+  coupons: UserCoupon[];
+  rewards: LoyaltyReward[];
+  birthday_claimed_this_year: boolean;
+};
+
+export type AppNotification = {
+  id: number;
+  kind: "booking" | "reminder" | "promo" | "loyalty" | "membership" | "waitlist" | "system";
+  title: string;
+  body: string;
+  created_at: string;
+  read: boolean;
+};
+
+export type WaitlistEntry = {
+  id: number;
+  salon_id: number;
+  service_id: number;
+  date: string;
+  preferred_times: string[];
+  status: "waiting" | "slot_opened" | "confirmed" | "cancelled";
+  offered_time: string | null;
+  offered_staff_id: number | null;
+  created_at: string;
+};
+
+export type FeedbackEntry = {
+  id: number;
+  salon_id: number;
+  service_id: number | null;
+  stylist_id: number | null;
+  rating: number;
+  stylist_rating: number | null;
+  comment: string | null;
+  suggestion: string | null;
+  customer_name: string | null;
+  created_at: string;
+};
+
+export type PollOption = { id: string; label: string; votes: number };
+export type Poll = { id: string; question: string; options: PollOption[]; my_vote: string | null };
+
+export type CustomerPreferences = {
+  hair_type: string;
+  skin_type: string;
+  concerns: string;
+  notes: string;
+  phone: string;
+  birthday: string | null;
+  preferred_branch_id: number | null;
+};
+
+export type FamilyMember = {
+  id: number;
+  name: string;
+  relation: string;
+  notes: string;
+};
+
+export type FavouriteIds = { stylists: number[]; services: number[] };
+
+export type ChatMessage = {
+  role: "user" | "assistant";
+  text: string;
+  service_ids: number[];
+  created_at: string;
+};
+
+export type Tab = "Home" | "Explore" | "Salons" | "Bookings" | "Offers" | "Profile" | "About" | "Admin" | "Reviews" | "TryOn" | "Rewards" | "Assistant" | "Notifications";
 export type AuthMode = "login" | "register" | "admin" | null;
 
 export async function tokenGet() {

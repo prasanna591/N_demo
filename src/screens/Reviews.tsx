@@ -23,7 +23,20 @@ export function ReviewsScreen() {
     updateReview,
     deleteReview,
     ask,
+    staffBySalon,
+    submitFeedback,
+    myFeedback,
+    polls,
+    votePoll,
+    busy,
   } = useNaturals();
+
+  const [fbRating, setFbRating] = useState<number | null>(null);
+  const [fbStylistRating, setFbStylistRating] = useState<number | null>(null);
+  const [fbStylistId, setFbStylistId] = useState<number | null>(null);
+  const [fbComment, setFbComment] = useState("");
+  const [fbSuggestion, setFbSuggestion] = useState("");
+  const [fbError, setFbError] = useState("");
 
   const [draftRating, setDraftRating] = useState<number | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
@@ -232,6 +245,160 @@ export function ReviewsScreen() {
               </View>
             </Card>
           )}
+
+          {/* Detailed feedback: stylist rating, suggestions, polls */}
+          {canReview ? (
+            <Card style={{ marginTop: 18 }}>
+              <View style={{ padding: 18, gap: 12 }}>
+                <Eyebrow>Detailed feedback</Eyebrow>
+                <Body size={12.5} color={t.muted}>
+                  Rate the service and your stylist separately, and tell us what to improve. Feedback earns 25 demo points and is saved in your profile history.
+                </Body>
+                <Body size={11.5} weight="700" color={t.inkSoft}>
+                  Service rating
+                </Body>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  {[1, 2, 3, 4, 5].map((index) => (
+                    <PressableStar key={index} index={index} active={fbRating != null && index <= fbRating} onPress={() => setFbRating(index)} color={t.primary} />
+                  ))}
+                </View>
+                <Body size={11.5} weight="700" color={t.inkSoft}>
+                  Stylist
+                </Body>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {(staffBySalon[salonId ?? 0] ?? []).map((stylist) => (
+                    <Pressable
+                      key={stylist.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: fbStylistId === stylist.id }}
+                      onPress={() => setFbStylistId(fbStylistId === stylist.id ? null : stylist.id)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: fbStylistId === stylist.id ? t.primary : t.border,
+                        backgroundColor: fbStylistId === stylist.id ? t.primarySoft : t.surface,
+                        minHeight: 36,
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Body size={11.5} weight="600" color={fbStylistId === stylist.id ? t.primary : t.inkSoft}>
+                        {stylist.name}
+                      </Body>
+                    </Pressable>
+                  ))}
+                </View>
+                <Body size={11.5} weight="700" color={t.inkSoft}>
+                  Stylist rating
+                </Body>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  {[1, 2, 3, 4, 5].map((index) => (
+                    <PressableStar key={index} index={index} active={fbStylistRating != null && index <= fbStylistRating} onPress={() => setFbStylistRating(index)} color={t.primary} />
+                  ))}
+                </View>
+                <Field label="Your feedback" icon="chatbubbles-outline" value={fbComment} onChangeText={setFbComment} placeholder="What happened during your visit?" multiline />
+                <Field label="Suggestion for us" icon="bulb-outline" value={fbSuggestion} onChangeText={setFbSuggestion} placeholder="A service, timing or ritual you would love…" multiline />
+                {fbError ? <Body size={11} color={t.danger}>{fbError}</Body> : null}
+                <Button
+                  title="Send feedback"
+                  full
+                  loading={busy}
+                  disabled={busy || !fbRating}
+                  icon="send-outline"
+                  onPress={async () => {
+                    if (!fbRating) { setFbError("Choose a service rating first."); return; }
+                    setFbError("");
+                    const ok = await submitFeedback({
+                      salon_id: salonId!,
+                      stylist_id: fbStylistId,
+                      rating: fbRating,
+                      stylist_rating: fbStylistRating,
+                      comment: fbComment.trim() || null,
+                      suggestion: fbSuggestion.trim() || null,
+                    });
+                    if (ok) {
+                      setFbRating(null);
+                      setFbStylistRating(null);
+                      setFbStylistId(null);
+                      setFbComment("");
+                      setFbSuggestion("");
+                    }
+                  }}
+                />
+                {myFeedback.length > 0 ? (
+                  <View style={{ marginTop: 6 }}>
+                    <Body size={11.5} weight="700" color={t.inkSoft} style={{ marginBottom: 6 }}>
+                      Your feedback history
+                    </Body>
+                    {myFeedback.slice(0, 3).map((entry) => (
+                      <Body key={entry.id} size={12} color={t.inkSoft} style={{ paddingVertical: 2 }}>
+                        {"★".repeat(entry.rating)}
+                        {entry.stylist_rating ? ` · stylist ${"★".repeat(entry.stylist_rating)}` : ""}
+                        {entry.comment ? ` — ${entry.comment}` : entry.suggestion ? ` — “${entry.suggestion}”` : ""}
+                      </Body>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </Card>
+          ) : null}
+
+          {polls.length > 0 ? (
+            <View style={{ marginTop: 18 }}>
+              <Eyebrow>Have your say</Eyebrow>
+              {polls.map((poll) => {
+                const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
+                return (
+                  <Card key={poll.id} style={{ marginTop: 10 }}>
+                    <Body size={13.5} weight="700" color={t.ink}>
+                      {poll.question}
+                    </Body>
+                    <View style={{ gap: 9, marginTop: 12 }}>
+                      {poll.options.map((option) => {
+                        const pct = total ? Math.round((option.votes / total) * 100) : 0;
+                        const mine = poll.my_vote === option.id;
+                        return (
+                          <Pressable
+                            key={option.id}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: mine }}
+                            disabled={!canReview}
+                            onPress={() => void votePoll(poll.id, option.id)}
+                            style={{
+                              borderWidth: 1,
+                              borderColor: mine ? t.primary : t.border,
+                              backgroundColor: mine ? t.primarySoft : t.surface,
+                              borderRadius: 12,
+                              padding: 12,
+                              minHeight: 44,
+                              justifyContent: "center",
+                            }}
+                          >
+                            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
+                              <Body size={12.5} weight={mine ? "700" : "500"} color={mine ? t.primary : t.inkSoft}>
+                                {option.label}
+                                {mine ? " · your vote" : ""}
+                              </Body>
+                              <Body size={12} weight="700" color={t.muted}>
+                                {pct}%
+                              </Body>
+                            </View>
+                            <View style={{ height: 6, borderRadius: 3, backgroundColor: t.surfaceAlt, marginTop: 8, overflow: "hidden" }}>
+                              <View style={{ height: "100%", width: `${pct}%`, backgroundColor: t.primary }} />
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <Body size={11} color={t.muted} style={{ marginTop: 10 }}>
+                      {total.toLocaleString("en-IN")} sample votes · stored locally, tap to change your vote.
+                    </Body>
+                  </Card>
+                );
+              })}
+            </View>
+          ) : null}
 
           {/* Existing reviews */}
           <View style={{ marginTop: 18 }}>

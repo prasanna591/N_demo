@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useNaturals } from "../context";
+import { DEMO_ACCOUNTS } from "../demo/types";
 import { SectionSwitch } from "../layout";
 import { radius, type Section } from "../theme";
 import { Badge, Body, BrandMark, Button, DemoNote, Display, ErrorNote, Field } from "../ui";
@@ -34,7 +35,7 @@ const BACKGROUND: Record<
 
 export function AuthScreen() {
   const app = useNaturals();
-  const { t, bp, section, authMode, authName, setAuthName, authEmail, setAuthEmail, authPassword, setAuthPassword, signIn, closeAuth, error, clearError, busy, openAuth } = app;
+  const { t, bp, section, authMode, authName, setAuthName, authEmail, setAuthEmail, authPassword, setAuthPassword, signIn, closeAuth, error, clearError, busy, openAuth, demoMode } = app;
   const [showPassword, setShowPassword] = useState(false);
   const { height } = useWindowDimensions();
 
@@ -275,6 +276,35 @@ export function AuthScreen() {
                   </Pressable>
                 </View>
                 {!admin ? <DemoNote center>Browsing is available without an account. Confirming a booking requires one.</DemoNote> : null}
+
+                {demoMode && !register ? (
+                  <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: t.border, paddingTop: 16 }}>
+                    <Body size={10.5} weight="700" color={t.muted} align="center" style={{ letterSpacing: 1.1, textTransform: "uppercase" }}>
+                      Explore the demo · one tap
+                    </Body>
+                    <View style={{ gap: 8, marginTop: 10 }}>
+                      {DEMO_ACCOUNTS.map((account) => (
+                        <Button
+                          key={account.role}
+                          title={`${account.label} · ${account.email}`}
+                          small
+                          kind="outline"
+                          full
+                          disabled={busy}
+                          icon={account.role === "customer" ? "person-outline" : "shield-checkmark-outline"}
+                          onPress={() =>
+                            void signIn({
+                              mode: account.role === "customer" ? "login" : "admin",
+                              email: account.email,
+                              password: account.password,
+                            })
+                          }
+                        />
+                      ))}
+                    </View>
+                    <DemoNote center>Demo accounts use sample data stored on this device. Use “Reset demo” in the header to restore it.</DemoNote>
+                  </View>
+                ) : null}
               </View>
             </View>
 

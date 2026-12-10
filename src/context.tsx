@@ -17,9 +17,17 @@ import type {
   Offer,
   PageContent,
   Review,
+  AppNotification,
+  ChatMessage,
+  CustomerPreferences,
+  FamilyMember,
+  FeedbackEntry,
+  LoyaltySummary,
+  Poll,
   ReviewCreate,
   ReviewSummary,
   ReviewUpdate,
+  WaitlistEntry,
   Salon,
   Service,
   Slot,
@@ -105,8 +113,13 @@ export type NaturalsContextValue = {
   setAuthEmail: (value: string) => void;
   authPassword: string;
   setAuthPassword: (value: string) => void;
-  signIn: () => Promise<void>;
+  signIn: (override?: { mode: "login" | "register" | "admin"; email: string; password: string; name?: string }) => Promise<void>;
   logOut: () => Promise<void>;
+
+  /** True when the app is running against the offline demo backend. */
+  demoMode: boolean;
+  /** Restore the demo backend to its original seeded data (demo mode only). */
+  resetDemoData: () => Promise<void>;
 
   editingName: string;
   setEditingName: (value: string) => void;
@@ -318,6 +331,57 @@ export type NaturalsContextValue = {
   loadDeveloperSettings: () => Promise<void>;
   setDeveloperMode: (enabled: boolean) => Promise<void>;
   saveDeveloperSettings: () => Promise<void>;
+
+  /* Loyalty & rewards (local demo) */
+  loyalty: LoyaltySummary | null;
+  loadLoyalty: () => Promise<void>;
+  redeemReward: (rewardId: string) => Promise<void>;
+  simulateReferral: () => Promise<void>;
+
+  /* Notifications (in-app, simulated) */
+  notifications: AppNotification[];
+  unreadCount: number;
+  loadNotifications: () => Promise<void>;
+  markNotificationRead: (id: number) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+
+  /* Smart waitlist (demo simulation) */
+  waitlistEntries: WaitlistEntry[];
+  loadWaitlist: () => Promise<void>;
+  joinWaitlist: (payload: { salon_id: number; service_id: number; date: string; preferred_times: string[] }) => Promise<WaitlistEntry | null>;
+  simulateWaitlistOpen: (id: number) => Promise<void>;
+  confirmWaitlist: (id: number) => Promise<void>;
+  cancelWaitlist: (id: number) => Promise<void>;
+
+  /* Feedback & polls */
+  myFeedback: FeedbackEntry[];
+  loadMyFeedback: () => Promise<void>;
+  submitFeedback: (payload: { salon_id: number; service_id?: number | null; stylist_id?: number | null; rating: number; stylist_rating?: number | null; comment?: string | null; suggestion?: string | null }) => Promise<boolean>;
+  polls: Poll[];
+  loadPolls: () => Promise<void>;
+  votePoll: (pollId: string, optionId: string) => Promise<void>;
+
+  /* Favourites, preferences, family */
+  favouriteStylistIds: number[];
+  favouriteServiceIds: number[];
+  toggleFavouriteStylist: (id: number) => Promise<void>;
+  toggleFavouriteService: (id: number) => Promise<void>;
+  preferences: CustomerPreferences | null;
+  loadPreferences: () => Promise<void>;
+  savePreferences: (patch: Partial<CustomerPreferences>) => Promise<void>;
+  familyMembers: FamilyMember[];
+  loadFamily: () => Promise<void>;
+  saveFamilyMember: (member: { id?: number; name: string; relation: string; notes: string }) => Promise<void>;
+  deleteFamilyMember: (id: number) => Promise<void>;
+
+  /* AI beauty assistant (local demo engine) */
+  assistantMessages: ChatMessage[];
+  loadAssistant: () => Promise<void>;
+  sendAssistantMessage: (text: string) => Promise<void>;
+
+  /* Book for a family member instead of yourself */
+  attendeeName: string;
+  setAttendeeName: (value: string) => void;
 
   toast: ToastState;
   notify: (message: string, tone?: "success" | "error") => void;

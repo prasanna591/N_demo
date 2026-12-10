@@ -5,7 +5,16 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-
 import {
   Analytics,
   ApiError,
+  AppNotification,
   AppSettings,
+  ChatMessage,
+  CustomerPreferences,
+  FamilyMember,
+  FavouriteIds,
+  FeedbackEntry,
+  LoyaltySummary,
+  Poll,
+  WaitlistEntry,
   AppSettingsFull,
   AuditLog,
   Booking,
@@ -61,6 +70,8 @@ import {
   deleteAdminReview,
   uploadMedia,
 } from "./src/api";
+import { DEMO_MODE } from "./src/http";
+import { demoStore } from "./src/demo/store";
 import { useNaturals, NaturalsContext, type DialogState, type ToastState, type NaturalsContextValue, type CampaignFormFields, type SalonFormFields, type ServiceFormFields } from "./src/context";
 import { BottomNav, Footer, Header, PageShell, bottomNavSpace } from "./src/layout";
 import { DialogModal, LoadingScreen, ServiceDetailModal, ToastView } from "./src/modals";
@@ -77,6 +88,9 @@ import { LandingScreen } from "./src/screens/LandingScreen";
 import { OffersScreen } from "./src/screens/Offers";
 import { ProfileScreen } from "./src/screens/Profile";
 import { ReviewsScreen } from "./src/screens/Reviews";
+import { RewardsScreen } from "./src/screens/Rewards";
+import { AssistantScreen } from "./src/screens/Assistant";
+import { NotificationsScreen } from "./src/screens/Notifications";
 import { SalonsScreen } from "./src/screens/Salons";
 import { breakpointFor, themes, type Section } from "./src/theme";
 import { ErrorNote } from "./src/ui";
@@ -93,7 +107,7 @@ type BrowserNavState = {
   stack: Tab[];
 };
 
-const APP_TABS: Tab[] = ["Home", "Explore", "Salons", "Bookings", "Offers", "Profile", "About", "Admin", "Reviews", "TryOn"];
+const APP_TABS: Tab[] = ["Home", "Explore", "Salons", "Bookings", "Offers", "Profile", "About", "Admin", "Reviews", "TryOn", "Rewards", "Assistant", "Notifications"];
 
 function isTab(value: unknown): value is Tab {
   return typeof value === "string" && (APP_TABS as string[]).includes(value);
@@ -409,6 +423,19 @@ function AppContent() {
   const [adminReviews, setAdminReviews] = useState<Review[]>([]);
   const [adminReviewsLoading, setAdminReviewsLoading] = useState(false);
 
+  /* Local-first demo modules */
+  const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [waitlistEntries, setWaitlistEntries] = useState<WaitlistEntry[]>([]);
+  const [myFeedback, setMyFeedback] = useState<FeedbackEntry[]>([]);
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [favouriteStylistIds, setFavouriteStylistIds] = useState<number[]>([]);
+  const [favouriteServiceIds, setFavouriteServiceIds] = useState<number[]>([]);
+  const [preferences, setPreferences] = useState<CustomerPreferences | null>(null);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
+  const [assistantMessages, setAssistantMessages] = useState<ChatMessage[]>([]);
+  const [attendeeName, setAttendeeName] = useState("");
+
   const [toast, setToast] = useState<ToastState>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
 
@@ -433,11 +460,11 @@ function AppContent() {
 
   const loadPublic = useCallback(async () => {
     const [serviceRows, categoryRows, salonRows, offerRows, publicSettings, contentRows, campaignRows] = await Promise.all([
-      request<Service[]>("/services", null),
-      request<Category[]>("/categories", null),
-      request<Salon[]>("/salons", null),
+      request<Service[]>("/services", null).catch(() => [] as Service[]),
+      request<Category[]>("/categories", null).catch(() => [] as Category[]),
+      request<Salon[]>("/salons", null).catch(() => [] as Salon[]),
       request<Offer[]>("/offers", null).catch(() => [] as Offer[]),
-      request<AppSettings>("/app/settings", null),
+      request<AppSettings>("/app/settings", null).catch(() => ({} as AppSettings)),
       fetchPublicContent().catch(() => ({}) as Record<string, string>),
       fetchPublicCampaigns().catch(() => [] as Campaign[]),
     ]);
@@ -1482,6 +1509,251 @@ function AppContent() {
     [token, notify],
   );
 
+  /* ===================== Local demo modules ===================== */
+
+  const loadLoyalty = useCallback(async () => {
+    if (!token) return;
+    try { setLoyalty(await request<LoyaltySummary>("/loyalty", token)); } catch { /* reloadable from Rewards */ }
+  }, [token]);
+
+  const loadNotifications = useCallback(async () => {
+    if (!token) return;
+    try { setNotifications(await request<AppNotification[]>("/notifications", token)); } catch { /* non-critical */ }
+  }, [token]);
+
+  const loadWaitlist = useCallback(async () => {
+    if (!token) return;
+    try { setWaitlistEntries(await request<WaitlistEntry[]>("/waitlist", token)); } catch { /* non-critical */ }
+  }, [token]);
+
+  const loadMyFeedback = useCallback(async () => {
+    if (!token) return;
+    try { setMyFeedback(await request<FeedbackEntry[]>("/feedback", token)); } catch { /* non-critical */ }
+  }, [token]);
+
+  const loadPolls = useCallback(async () => {
+    if (!token) return;
+    try { setPolls(await request<Poll[]>("/polls", token)); } catch { /* non-critical */ }
+  }, [token]);
+
+  const loadFavourites = useCallback(async () => {
+    if (!token) return;
+    try {
+      const favs = await request<FavouriteIds>("/favourites", token);
+      setFavouriteStylistIds(favs.stylists);
+      setFavouriteServiceIds(favs.services);
+    } catch { /* non-critical */ }
+  }, [token]);
+
+  const loadPreferences = useCallback(async () => {
+    if (!token) return;
+    try { setPreferences(await request<CustomerPreferences>("/me/preferences", token)); } catch { /* non-critical */ }
+  }, [token]);
+
+  const loadFamily = useCallback(async () => {
+    if (!token) return;
+    try { setFamilyMembers(await request<FamilyMember[]>("/family", token)); } catch { /* non-critical */ }
+  }, [token]);
+
+  const loadAssistant = useCallback(async () => {
+    if (!token) return;
+    try { setAssistantMessages(await request<ChatMessage[]>("/assistant/messages", token)); } catch { /* non-critical */ }
+  }, [token]);
+
+  const redeemReward = useCallback(async (rewardId: string) => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      const result = await request<{ coupon_code: string; summary: LoyaltySummary }>("/loyalty/redeem", token, {
+        method: "POST", body: JSON.stringify({ reward_id: rewardId }),
+      });
+      setLoyalty(result.summary);
+      notify(`Reward redeemed · code ${result.coupon_code}`);
+      await loadNotifications();
+    } catch (reason) {
+      setError(messageOf(reason, "Could not redeem this reward."));
+    } finally { setBusy(false); }
+  }, [token, notify, loadNotifications]);
+
+  const simulateReferral = useCallback(async () => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      const result = await request<{ summary: LoyaltySummary }>("/loyalty/referral/simulate", token, { method: "POST", body: "{}" });
+      setLoyalty(result.summary);
+      notify("Demo referral bonus added (+200 points).");
+      await loadNotifications();
+    } catch (reason) {
+      setError(messageOf(reason, "Could not simulate the referral."));
+    } finally { setBusy(false); }
+  }, [token, notify, loadNotifications]);
+
+  const markNotificationRead = useCallback(async (id: number) => {
+    if (!token) return;
+    setNotifications((current) => current.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    try { await request(`/notifications/${id}/read`, token, { method: "POST", body: "{}" }); } catch { /* keep optimistic */ }
+  }, [token]);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!token) return;
+    setNotifications((current) => current.map((n) => ({ ...n, read: true })));
+    try { await request("/notifications/read-all", token, { method: "POST", body: "{}" }); } catch { /* keep optimistic */ }
+  }, [token]);
+
+  const joinWaitlist = useCallback(async (payload: { salon_id: number; service_id: number; date: string; preferred_times: string[] }): Promise<WaitlistEntry | null> => {
+    if (!token) return null;
+    setBusy(true); setError("");
+    try {
+      const entry = await request<WaitlistEntry>("/waitlist", token, { method: "POST", body: JSON.stringify(payload) });
+      setWaitlistEntries((current) => [entry, ...current]);
+      notify("Added to the demo waitlist.");
+      await loadNotifications();
+      return entry;
+    } catch (reason) {
+      setError(messageOf(reason, "Could not join the waitlist."));
+      return null;
+    } finally { setBusy(false); }
+  }, [token, notify, loadNotifications]);
+
+  const simulateWaitlistOpen = useCallback(async (id: number) => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      const entry = await request<WaitlistEntry>(`/waitlist/${id}/simulate-open`, token, { method: "POST", body: "{}" });
+      setWaitlistEntries((current) => current.map((w) => (w.id === entry.id ? entry : w)));
+      notify("Demo slot opened — check your notifications.");
+      await loadNotifications();
+    } catch (reason) {
+      setError(messageOf(reason, "No demo slot is free for this entry yet."));
+    } finally { setBusy(false); }
+  }, [token, notify, loadNotifications]);
+
+  const confirmWaitlist = useCallback(async (id: number) => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      const booking = await request<Booking>(`/waitlist/${id}/confirm`, token, { method: "POST", body: "{}" });
+      setBookings((current) => sortBookings([booking, ...current]));
+      await loadWaitlist();
+      await loadNotifications();
+      await loadLoyalty();
+      notify("Waitlist slot booked.");
+      go("Bookings");
+    } catch (reason) {
+      setError(messageOf(reason, "Could not confirm this waitlist slot."));
+    } finally { setBusy(false); }
+  }, [token, notify, loadWaitlist, loadNotifications, loadLoyalty]);
+
+  const cancelWaitlist = useCallback(async (id: number) => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      const entry = await request<WaitlistEntry>(`/waitlist/${id}`, token, { method: "DELETE" });
+      setWaitlistEntries((current) => current.map((w) => (w.id === entry.id ? entry : w)));
+      notify("Waitlist request cancelled.");
+    } catch (reason) {
+      setError(messageOf(reason, "Could not cancel this waitlist request."));
+    } finally { setBusy(false); }
+  }, [token, notify]);
+
+  const submitFeedback = useCallback(async (payload: { salon_id: number; service_id?: number | null; stylist_id?: number | null; rating: number; stylist_rating?: number | null; comment?: string | null; suggestion?: string | null }): Promise<boolean> => {
+    if (!token) return false;
+    setBusy(true); setError("");
+    try {
+      const entry = await request<FeedbackEntry>("/feedback", token, { method: "POST", body: JSON.stringify(payload) });
+      setMyFeedback((current) => [entry, ...current]);
+      await loadLoyalty();
+      notify("Thank you — feedback saved (+25 demo points).");
+      return true;
+    } catch (reason) {
+      setError(messageOf(reason, "Could not save your feedback."));
+      return false;
+    } finally { setBusy(false); }
+  }, [token, notify, loadLoyalty]);
+
+  const votePoll = useCallback(async (pollId: string, optionId: string) => {
+    if (!token) return;
+    try {
+      const updated = await request<Poll>(`/polls/${pollId}/vote`, token, { method: "POST", body: JSON.stringify({ option_id: optionId }) });
+      setPolls((current) => current.map((p) => (p.id === updated.id ? updated : p)));
+    } catch (reason) {
+      setError(messageOf(reason, "Could not record your vote."));
+    }
+  }, [token]);
+
+  const toggleFavouriteStylist = useCallback(async (id: number) => {
+    if (!token) return;
+    setFavouriteStylistIds((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+    try {
+      const favs = await request<FavouriteIds>(`/favourites/stylists/${id}`, token, { method: "POST", body: "{}" });
+      setFavouriteStylistIds(favs.stylists);
+    } catch (reason) { setError(messageOf(reason, "Could not update favourites.")); }
+  }, [token]);
+
+  const toggleFavouriteService = useCallback(async (id: number) => {
+    if (!token) return;
+    setFavouriteServiceIds((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+    try {
+      const favs = await request<FavouriteIds>(`/favourites/services/${id}`, token, { method: "POST", body: "{}" });
+      setFavouriteServiceIds(favs.services);
+    } catch (reason) { setError(messageOf(reason, "Could not update favourites.")); }
+  }, [token]);
+
+  const savePreferences = useCallback(async (patch: Partial<CustomerPreferences>) => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      const updated = await request<CustomerPreferences>("/me/preferences", token, { method: "PATCH", body: JSON.stringify(patch) });
+      setPreferences(updated);
+      notify("Preferences saved · recommendations updated.");
+    } catch (reason) {
+      setError(messageOf(reason, "Could not save your preferences."));
+    } finally { setBusy(false); }
+  }, [token, notify]);
+
+  const saveFamilyMember = useCallback(async (member: { id?: number; name: string; relation: string; notes: string }) => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      if (member.id) {
+        const updated = await request<FamilyMember>(`/family/${member.id}`, token, { method: "PATCH", body: JSON.stringify(member) });
+        setFamilyMembers((current) => current.map((m) => (m.id === updated.id ? updated : m)));
+      } else {
+        const created = await request<FamilyMember>("/family", token, { method: "POST", body: JSON.stringify(member) });
+        setFamilyMembers((current) => [...current, created]);
+      }
+      notify("Family profile saved.");
+    } catch (reason) {
+      setError(messageOf(reason, "Could not save this family profile."));
+    } finally { setBusy(false); }
+  }, [token, notify]);
+
+  const deleteFamilyMember = useCallback(async (id: number) => {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      await request<void>(`/family/${id}`, token, { method: "DELETE" });
+      setFamilyMembers((current) => current.filter((m) => m.id !== id));
+      notify("Family profile removed.");
+    } catch (reason) {
+      setError(messageOf(reason, "Could not remove this family profile."));
+    } finally { setBusy(false); }
+  }, [token, notify]);
+
+  const sendAssistantMessage = useCallback(async (text: string) => {
+    if (!token || !text.trim()) return;
+    const userMessage: ChatMessage = { role: "user", text: text.trim(), service_ids: [], created_at: new Date().toISOString() };
+    setAssistantMessages((current) => [...current, userMessage]);
+    try {
+      const reply = await request<ChatMessage>("/assistant/messages", token, { method: "POST", body: JSON.stringify({ text: text.trim() }) });
+      setAssistantMessages((current) => [...current, reply]);
+    } catch (reason) {
+      setError(messageOf(reason, "The demo assistant could not reply."));
+    }
+  }, [token]);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
   /* ===================== Promotional banner settings ===================== */
   const loadAdminSettings = useCallback(async () => {
     if (!token) return;
@@ -1535,6 +1807,10 @@ function AppContent() {
     let alive = true;
     (async () => {
       try {
+        // In demo mode, reload any previously saved demo state before the
+        // first request so edits made in an earlier visit are still here.
+        if (DEMO_MODE) await demoStore.hydrate();
+        if (!alive) return;
         const [storedToken, storedSection] = await Promise.all([tokenGet(), sectionGet()]);
         if (!alive) return;
         if (storedSection) setSectionState(storedSection);
@@ -1652,6 +1928,20 @@ function AppContent() {
   useEffect(() => {
     if (tab === "Admin" && user?.role === "developer" && token) void loadDeveloperSettings();
   }, [tab, token, user?.role, loadDeveloperSettings]);
+
+  // Customer-scoped local demo data follows the signed-in session.
+  useEffect(() => {
+    if (!token) return;
+    void loadLoyalty();
+    void loadNotifications();
+    void loadWaitlist();
+    void loadMyFeedback();
+    void loadPolls();
+    void loadFavourites();
+    void loadPreferences();
+    void loadFamily();
+    void loadAssistant();
+  }, [token, loadLoyalty, loadNotifications, loadWaitlist, loadMyFeedback, loadPolls, loadFavourites, loadPreferences, loadFamily, loadAssistant]);
 
   useEffect(() => {
     if (tab !== "Admin") return;
@@ -1908,6 +2198,7 @@ function AppContent() {
     setSelectedTime("");
     setStaffId(null);
     setOfferCode("");
+    setAttendeeName("");
     setError("");
   }
 
@@ -2014,19 +2305,22 @@ function AppContent() {
 
   const canNavigateBack = canGoBack || (tab === "Admin" && adminSection !== "overview");
 
-  async function signIn() {
+  async function signIn(override?: { mode: "login" | "register" | "admin"; email: string; password: string; name?: string }) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const mode = authMode;
+      const mode = override?.mode ?? authMode ?? "login";
+      const email = (override?.email ?? authEmail).trim();
+      const password = override?.password ?? authPassword;
+      const name = (override?.name ?? authName).trim();
       const path = mode === "register" ? "/auth/register" : mode === "admin" ? "/auth/admin-login" : "/auth/login";
       const body =
         mode === "register"
-          ? { name: authName.trim(), email: authEmail.trim(), password: authPassword }
+          ? { name, email, password }
           : mode === "admin"
-            ? { identifier: authEmail.trim(), password: authPassword }
-            : { email: authEmail.trim(), password: authPassword };
+            ? { identifier: email, password }
+            : { email, password };
       const result = await request<{ access_token: string; user: User }>(path, null, {
         method: "POST",
         body: JSON.stringify(body),
@@ -2068,8 +2362,61 @@ function AppContent() {
     setAdminSettings({ ...DEFAULT_ADMIN_SETTINGS });
     setDiagnostics(null);
     setAdminSection("overview");
+    setLoyalty(null);
+    setNotifications([]);
+    setWaitlistEntries([]);
+    setMyFeedback([]);
+    setPolls([]);
+    setFavouriteStylistIds([]);
+    setFavouriteServiceIds([]);
+    setPreferences(null);
+    setFamilyMembers([]);
+    setAssistantMessages([]);
+    setAttendeeName("");
     notify("Signed out of Naturals.");
   }
+
+  const resetDemoData = useCallback(async () => {
+    if (!DEMO_MODE) return;
+    setBusy(true);
+    setError("");
+    try {
+      await demoStore.resetDemo();
+      setLastConfirmed(null);
+      setBookingOpen(false);
+      setRescheduleId(null);
+      setAdminBookings([]);
+      setAnalytics(null);
+      setAdminStats(null);
+      if (token) {
+        try {
+          const me = await request<User>("/me", token);
+          setUser(me);
+          setEditingName(me.name);
+          const rows = await loadBookings(token);
+          setBookings(sortBookings(rows));
+          void loadLoyalty();
+          void loadNotifications();
+          void loadWaitlist();
+          void loadMyFeedback();
+          void loadPolls();
+          void loadFavourites();
+          void loadPreferences();
+          void loadFamily();
+          void loadAssistant();
+        } catch {
+          // Session may belong to a demo account created after seeding;
+          // the public catalogue below still resets correctly.
+        }
+      }
+      await loadPublic();
+      notify("Demo data reset to the original sample set.");
+    } catch (reason) {
+      setError(messageOf(reason, "Could not reset demo data."));
+    } finally {
+      setBusy(false);
+    }
+  }, [token, loadBookings, loadPublic, notify]);
 
   async function saveProfile() {
     if (!token) return;
@@ -2126,6 +2473,7 @@ function AppContent() {
         date: bookingDate,
         start_time: selectedTime,
         offer_code: offerCode.trim() ? offerCode.trim().toUpperCase() : null,
+        attendee_name: attendeeName.trim() ? attendeeName.trim() : null,
       };
       const result = rescheduleId
         ? await request<Booking>(`/bookings/${rescheduleId}`, token, {
@@ -2148,6 +2496,9 @@ function AppContent() {
       setSelectedTime("");
       setStaffId(null);
       setOfferCode("");
+      setAttendeeName("");
+      void loadLoyalty();
+      void loadNotifications();
       go("Bookings");
       notify(rescheduleId ? "Appointment rescheduled." : "Appointment confirmed.");
     } catch (reason) {
@@ -2284,6 +2635,8 @@ function AppContent() {
     setAuthPassword,
     signIn,
     logOut,
+    demoMode: DEMO_MODE,
+    resetDemoData,
     editingName,
     setEditingName,
     saveProfile,
@@ -2440,6 +2793,45 @@ function AppContent() {
     ask,
     closeDialog,
     refreshPublic: loadPublic,
+
+    /* Local demo modules */
+    loyalty,
+    loadLoyalty,
+    redeemReward,
+    simulateReferral,
+    notifications,
+    unreadCount,
+    loadNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    waitlistEntries,
+    loadWaitlist,
+    joinWaitlist,
+    simulateWaitlistOpen,
+    confirmWaitlist,
+    cancelWaitlist,
+    myFeedback,
+    loadMyFeedback,
+    submitFeedback,
+    polls,
+    loadPolls,
+    votePoll,
+    favouriteStylistIds,
+    favouriteServiceIds,
+    toggleFavouriteStylist,
+    toggleFavouriteService,
+    preferences,
+    loadPreferences,
+    savePreferences,
+    familyMembers,
+    loadFamily,
+    saveFamilyMember,
+    deleteFamilyMember,
+    assistantMessages,
+    loadAssistant,
+    sendAssistantMessage,
+    attendeeName,
+    setAttendeeName,
   };
 
   return (
@@ -2452,7 +2844,7 @@ function AppContent() {
   );
 }
 
-const KEEP_ALIVE_TABS: Tab[] = ["Home", "Explore", "Salons", "Offers", "Bookings", "Profile", "Reviews", "About", "TryOn"];
+const KEEP_ALIVE_TABS: Tab[] = ["Home", "Explore", "Salons", "Offers", "Bookings", "Profile", "Reviews", "About", "TryOn", "Rewards", "Notifications", "Assistant"];
 
 function renderTabScreen(screenTab: Tab) {
   switch (screenTab) {
@@ -2474,6 +2866,12 @@ function renderTabScreen(screenTab: Tab) {
       return <AboutScreen />;
     case "TryOn":
       return <TryOnScreen />;
+    case "Rewards":
+      return <RewardsScreen />;
+    case "Assistant":
+      return <AssistantScreen />;
+    case "Notifications":
+      return <NotificationsScreen />;
     default:
       return null;
   }
@@ -2483,21 +2881,6 @@ function Shell() {
   const { t, bp, error, clearError, authMode, bookingOpen, bookingStep, tab, section, tabPressNonce } = useNaturals();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
-
-  // Tabs stay mounted once visited so local state (filters, sub-tabs, drafts,
-  // the home carousel position) survives switching. Inactive screens are
-  // hidden rather than unmounted, which also guarantees there is only ever one
-  // live instance of a screen no matter how often it is opened.
-  const [mountedTabs, setMountedTabs] = useState<Tab[]>(["Home"]);
-
-  useEffect(() => {
-    setMountedTabs((current) => {
-      if (!KEEP_ALIVE_TABS.includes(tab) || current.includes(tab)) return current;
-      return [...current, tab];
-    });
-  }, [tab]);
-
-  const visibleTabs = KEEP_ALIVE_TABS.filter((item) => mountedTabs.includes(item) || item === tab);
 
   const scrollPositions = useRef<Record<string, number>>({});
   const scrollKey = bookingOpen ? "Booking" : tab;
@@ -2535,28 +2918,27 @@ function Shell() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [section]);
 
-  // A short fade/rise whenever the visible route changes keeps transitions
-  // calm without introducing a heavyweight navigation dependency.
+  // A smooth fade and slide whenever the visible route changes for a fluid transition experience.
   const contentOpacity = useRef(new Animated.Value(1)).current;
   const contentOffset = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    contentOpacity.setValue(0.55);
-    contentOffset.setValue(6);
+    contentOpacity.setValue(0.25);
+    contentOffset.setValue(10);
     const animation = Animated.parallel([
       Animated.timing(contentOpacity, {
         toValue: 1,
-        duration: 190,
-        useNativeDriver: Platform.OS !== "web",
+        duration: 220,
+        useNativeDriver: true,
       }),
       Animated.timing(contentOffset, {
         toValue: 0,
-        duration: 190,
-        useNativeDriver: Platform.OS !== "web",
+        duration: 220,
+        useNativeDriver: true,
       }),
     ]);
     animation.start();
     return () => animation.stop();
-  }, [tab, section, bookingOpen, contentOpacity, contentOffset]);
+  }, [tab, section, bookingOpen]);
 
   const handleScroll = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
     if (restoringScroll.current) return;
@@ -2611,16 +2993,7 @@ function Shell() {
             transform: [{ translateY: contentOffset }],
           }}
         >
-          {visibleTabs.map((screenTab) => (
-            <View
-              key={screenTab}
-              style={{ display: !bookingOpen && tab === screenTab ? "flex" : "none" }}
-              accessibilityElementsHidden={bookingOpen || tab !== screenTab}
-              importantForAccessibility={bookingOpen || tab !== screenTab ? "no-hide-descendants" : "auto"}
-            >
-              {renderTabScreen(screenTab)}
-            </View>
-          ))}
+          {!bookingOpen && tab !== "Admin" ? renderTabScreen(tab) : null}
           {!bookingOpen && tab === "Admin" ? <AdminScreen /> : null}
           {bookingOpen ? <BookingScreen /> : null}
         </Animated.View>

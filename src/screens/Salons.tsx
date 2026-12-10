@@ -4,7 +4,7 @@ import { Linking, Pressable, TextInput, View } from "react-native";
 import type { Salon } from "../api";
 import { useNaturals } from "../context";
 import { salonImageFor } from "../images";
-import { PageShell } from "../layout";
+import { BranchSelector, PageShell } from "../layout";
 import { fonts, radius } from "../theme";
 import { Badge, Body, Button, Card, DemoNote, Display, Eyebrow, Img } from "../ui";
 
@@ -66,7 +66,11 @@ export function SalonsScreen() {
           <Badge label={`${salons.length} branches`} tone="primary" icon="location-outline" />
         </View>
 
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, borderRadius: radius.pill, paddingHorizontal: 16, minHeight: 52, marginTop: 24 }}>
+        <View style={{ marginTop: 20 }}>
+          <BranchSelector />
+        </View>
+
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, borderRadius: radius.pill, paddingHorizontal: 16, minHeight: 52, marginTop: 20 }}>
           <Ionicons name="search-outline" size={18} color={t.primary} />
           <TextInput
             accessibilityLabel="Search branches by city or address"

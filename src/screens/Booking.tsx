@@ -48,6 +48,11 @@ export function BookingScreen() {
     openAuth,
     bookings,
     staffBySalon,
+    favouriteStylistIds,
+    joinWaitlist,
+    attendeeName,
+    setAttendeeName,
+    notify,
   } = app;
 
   const [serviceQuery, setServiceQuery] = useState("");
@@ -454,7 +459,37 @@ export function BookingScreen() {
                       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
                         <Button title="Try next day" small kind="outline" onPress={() => setBookingDate(todayStringFrom(bookingDate, 1))} />
                         <Button title="Change treatment" small kind="ghost" onPress={() => setBookingStep(1)} />
+                        {user && salonId && serviceId ? (
+                          <Button
+                            title="Join demo waitlist"
+                            small
+                            kind="outline"
+                            loading={busy}
+                            icon="hourglass-outline"
+                            onPress={async () => {
+                              const entry = await joinWaitlist({
+                                salon_id: salonId,
+                                service_id: serviceId,
+                                date: bookingDate,
+                                preferred_times: ["10:00", "12:00", "14:00", "16:00"],
+                              });
+                              if (entry) {
+                                closeBooking();
+                                app.go("Bookings");
+                              }
+                            }}
+                          />
+                        ) : null}
                       </View>
+                      {user ? (
+                        <Body size={11} color={t.muted}>
+                          Or join the waitlist for this date — we&apos;ll simulate a slot opening and notify you in-app.
+                        </Body>
+                      ) : (
+                        <Body size={11} color={t.muted}>
+                          Sign in to join the waitlist for this date.
+                        </Body>
+                      )}
                     </View>
                   )}
 
@@ -502,11 +537,15 @@ export function BookingScreen() {
                                 backgroundColor: active ? t.primarySoft : t.surface,
                               }}
                             >
-                              <Body size={11.5} weight="600" color={active ? t.primary : t.inkSoft}>
-                                {stylist.name}
-                              </Body>
+                              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                                {favouriteStylistIds.includes(stylist.id) ? <Ionicons name="heart" size={11} color={t.primary} /> : null}
+                                <Body size={11.5} weight="600" color={active ? t.primary : t.inkSoft}>
+                                  {stylist.name}
+                                </Body>
+                              </View>
                               <Body size={8.5} color={t.muted}>
                                 {stylist.title}
+                                {favouriteStylistIds.includes(stylist.id) ? " · Favourite" : ""}
                               </Body>
                             </Pressable>
                           );
@@ -531,6 +570,7 @@ export function BookingScreen() {
                     <ReviewRow label="Date" value={longDate(bookingDate)} onEdit={() => setBookingStep(2)} />
                     <ReviewRow label="Time" value={selectedTime ? timeLabel(selectedTime) : "Choose a time"} onEdit={() => setBookingStep(2)} />
                     <ReviewRow label="Specialist" value={staffId ? selectedStylist?.name ?? "Selected specialist" : "Any available specialist"} onEdit={() => setBookingStep(2)} />
+                    {attendeeName.trim() ? <ReviewRow label="Booking for" value={attendeeName.trim()} onEdit={() => setAttendeeName("")} /> : null}
                   </View>
 
                   {rescheduleId ? (

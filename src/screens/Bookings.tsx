@@ -68,7 +68,7 @@ function SuccessCard({ booking, onDismiss }: { booking: Booking; onDismiss: () =
 
 export function BookingsScreen() {
   const app = useNaturals();
-  const { t, bp, user, bookings, lastConfirmed, clearLastConfirmed, go, openAuth, startBooking } = app;
+  const { t, bp, user, bookings, lastConfirmed, clearLastConfirmed, go, openAuth, startBooking, waitlistEntries, services, salons, staffBySalon, simulateWaitlistOpen, confirmWaitlist, cancelWaitlist, busy } = app;
   const [active, setActive] = useState<BookingTab>("upcoming");
 
   const groups = useMemo(() => {
@@ -149,6 +149,62 @@ export function BookingsScreen() {
               <SummaryPill icon="close-circle-outline" value={counts.cancelled} label="cancelled" />
               <SummaryPill icon="layers-outline" value={bookings.length} label="total appointments" />
             </View>
+
+            {waitlistEntries.filter((w) => w.status === "waiting" || w.status === "slot_opened").length > 0 ? (
+              <View style={{ marginTop: 24 }}>
+                <Eyebrow>Smart waitlist · demo</Eyebrow>
+                <Display size={22} style={{ marginTop: 4 }}>
+                  Waiting for a slot
+                </Display>
+                <Body size={12} color={t.muted} style={{ marginTop: 5, maxWidth: 560 }}>
+                  Simulated waitlist — when a demo slot opens you get an in-app notification here and in your inbox. No real messaging is connected.
+                </Body>
+                <View style={{ gap: 10, marginTop: 12 }}>
+                  {waitlistEntries
+                    .filter((w) => w.status === "waiting" || w.status === "slot_opened")
+                    .map((entry) => {
+                      const service = services.find((s) => s.id === entry.service_id);
+                      const salon = salons.find((s) => s.id === entry.salon_id);
+                      const offeredStylist = entry.offered_staff_id
+                        ? (staffBySalon[entry.salon_id] ?? []).find((s) => s.id === entry.offered_staff_id)
+                        : undefined;
+                      return (
+                        <Card key={entry.id} style={entry.status === "slot_opened" ? { borderColor: t.primaryBorder, backgroundColor: t.primarySoft } : undefined}>
+                          <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                            <View style={{ flex: 1, minWidth: 200 }}>
+                              <Body size={13.5} weight="700" color={t.ink}>
+                                {service?.name ?? "Service"} · {formatDate(entry.date)}
+                              </Body>
+                              <Body size={11.5} color={t.muted} style={{ marginTop: 3 }}>
+                                {salon?.name ?? "Branch"} · preferred {entry.preferred_times.join(", ") || "any time"}
+                              </Body>
+                              {entry.status === "slot_opened" ? (
+                                <Body size={12} weight="700" color={t.primary} style={{ marginTop: 6 }}>
+                                  Slot opened · {entry.offered_time}
+                                  {offeredStylist ? ` with ${offeredStylist.name}` : ""}
+                                </Body>
+                              ) : null}
+                            </View>
+                            <Badge
+                              label={entry.status === "slot_opened" ? "slot open" : "waiting"}
+                              tone={entry.status === "slot_opened" ? "primary" : "muted"}
+                              icon={entry.status === "slot_opened" ? "alarm-outline" : "hourglass-outline"}
+                            />
+                          </View>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9, marginTop: 12 }}>
+                            {entry.status === "waiting" ? (
+                              <Button title="Simulate slot opening" small kind="outline" loading={busy} onPress={() => void simulateWaitlistOpen(entry.id)} icon="flask-outline" />
+                            ) : (
+                              <Button title={`Confirm ${entry.offered_time ?? "slot"}`} small loading={busy} onPress={() => void confirmWaitlist(entry.id)} icon="checkmark-outline" />
+                            )}
+                            <Button title="Cancel waitlist" small kind="ghost" onPress={() => void cancelWaitlist(entry.id)} />
+                          </View>
+                        </Card>
+                      );
+                    })}
+                </View>
+              </View>
+            ) : null}
 
             <View style={{ flexDirection: "row", gap: 7, marginTop: 26, marginBottom: 18, flexWrap: "wrap" }}>
               {(["upcoming", "past", "cancelled"] as BookingTab[]).map((tab) => {

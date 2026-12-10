@@ -1,17 +1,57 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { formatDate, initials, isUpcoming, money, timeLabel } from "../api";
 import { useNaturals } from "../context";
 import { authImage } from "../images";
 import { PageShell } from "../layout";
 import { radius } from "../theme";
-import { Badge, Body, Button, Card, DemoNote, Display, Eyebrow, Field, Img } from "../ui";
+import { Badge, Body, Button, Card, Chip, DemoNote, Display, Eyebrow, Field, Img } from "../ui";
 
 export function ProfileScreen() {
   const app = useNaturals();
-  const { t, bp, user, bookings, editingName, setEditingName, saveProfile, openAuth, go, ask, logOut, selectedSalon } = app;
+  const {
+    t, bp, user, bookings, editingName, setEditingName, saveProfile, openAuth, go, ask, logOut, selectedSalon,
+    loyalty, preferences, savePreferences: savePrefs, favouriteStylistIds, favouriteServiceIds, services, staffBySalon, salons,
+    familyMembers, saveFamilyMember, deleteFamilyMember, setAttendeeName, notify, openService, myFeedback,
+  } = app;
   const [saving, setSaving] = useState(false);
+  const [hairType, setHairType] = useState("");
+  const [skinType, setSkinType] = useState("");
+  const [concerns, setConcerns] = useState("");
+  const [notes, setNotes] = useState("");
+  const [phone, setPhone] = useState("");
+  const [birthday, setBirthday] = useState("");
+  const [preferredBranchId, setPreferredBranchId] = useState<number | null>(null);
+  const [familyName, setFamilyName] = useState("");
+  const [familyRelation, setFamilyRelation] = useState("");
+  const [familyNotes, setFamilyNotes] = useState("");
+  const [editingFamilyId, setEditingFamilyId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!preferences) return;
+    setHairType(preferences.hair_type);
+    setSkinType(preferences.skin_type);
+    setConcerns(preferences.concerns);
+    setNotes(preferences.notes);
+    setPhone(preferences.phone);
+    setBirthday(preferences.birthday ?? "");
+    setPreferredBranchId(preferences.preferred_branch_id);
+  }, [preferences]);
+
+  const favouriteStylists = favouriteStylistIds
+    .map((id) => {
+      for (const [salonId, people] of Object.entries(staffBySalon)) {
+        const stylist = people.find((p) => p.id === id);
+        if (stylist) return { stylist, city: salons.find((s) => s.id === Number(salonId))?.city ?? "" };
+      }
+      return null;
+    })
+    .filter(Boolean) as Array<{ stylist: { id: number; name: string }; city: string }>;
+  const favouriteServices = favouriteServiceIds
+    .map((id) => services.find((s) => s.id === id))
+    .filter(Boolean) as NonNullable<(typeof services)[number]>[];
+  const recentVisits = bookings.filter((b) => b.status === "completed").slice(0, 5);
 
   const upcoming = bookings.filter((booking) => booking.status === "confirmed" && isUpcoming(booking));
   const completed = bookings.filter((booking) => booking.status === "completed");
@@ -113,13 +153,14 @@ export function ProfileScreen() {
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
                       <Display size={bp.isMobile ? 30 : 36}>{user.name}</Display>
-                      <Badge label={user.role === "developer" ? "developer" : user.role === "admin" ? "administrator" : "guest"} tone="primary" />
+                      <Badge label={user.role === "developer" ? "developer" : user.role === "admin" ? "administrator" : loyalty ? `${loyalty.tier} member` : "guest"} tone="primary" />
                     </View>
                     <Body size={12} color={t.muted} style={{ marginTop: 3 }}>
                       {user.email}
                     </Body>
                     <Body size={10.5} color={t.muted} style={{ marginTop: 5 }}>
-                      Demo account · profile details are stored in the salon database.
+                      Customer ID NAT-CUST-{String(user.id).padStart(4, "0")} · demo profile stored on this device
+                      {loyalty ? ` · ${loyalty.points} demo points` : ""}
                     </Body>
                   </View>
                   <View style={{ flexDirection: "row", gap: 10, alignSelf: bp.isMobile ? "stretch" : "center" }}>
@@ -246,7 +287,251 @@ export function ProfileScreen() {
               </Card>
             </View>
 
+            <Card style={{ marginTop: 18 }}>
+              <Eyebrow>Beauty profile</Eyebrow>
+              <Display size={26} style={{ marginTop: 5 }}>
+                Your preferences
+              </Display>
+              <Body size={12} color={t.muted} style={{ marginTop: 7 }}>
+                Saved on this device and used to personalise recommendations — including from the beauty assistant.
+              </Body>
+              <View style={{ marginTop: 16 }}>
+                <Body size={11} weight="700" color={t.inkSoft} style={{ marginBottom: 8 }}>
+                  Hair type
+                </Body>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {["Straight", "Wavy", "Curly", "Coily"].map((option) => (
+                    <Chip key={option} label={option} selected={hairType === option} onPress={() => setHairType(hairType === option ? "" : option)} />
+                  ))}
+                </View>
+                <Body size={11} weight="700" color={t.inkSoft} style={{ marginTop: 14, marginBottom: 8 }}>
+                  Skin type
+                </Body>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {["Dry", "Oily", "Combination", "Sensitive", "Normal"].map((option) => (
+                    <Chip key={option} label={option} selected={skinType === option} onPress={() => setSkinType(skinType === option ? "" : option)} />
+                  ))}
+                </View>
+              </View>
+              <Field label="Concerns (e.g. frizz, acne marks)" value={concerns} onChangeText={setConcerns} placeholder="What should stylists know?" icon="sparkles-outline" style={{ marginTop: 16 }} />
+              <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="+91 …" icon="call-outline" />
+              <Field label="Birthday (YYYY-MM-DD)" value={birthday} onChangeText={setBirthday} placeholder="1995-08-14 · unlocks the birthday treat" icon="gift-outline" />
+              <Field label="Notes for your stylist" value={notes} onChangeText={setNotes} placeholder="Anything that helps us prepare" icon="create-outline" />
+              <Body size={11} weight="700" color={t.inkSoft} style={{ marginBottom: 8 }}>
+                Preferred branch
+              </Body>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
+                {salons.slice(0, 6).map((salon) => (
+                  <Chip key={salon.id} label={salon.city} selected={preferredBranchId === salon.id} onPress={() => setPreferredBranchId(preferredBranchId === salon.id ? null : salon.id)} />
+                ))}
+              </View>
+              <Button
+                title="Save preferences"
+                small
+                onPress={() =>
+                  void savePrefs({
+                    hair_type: hairType,
+                    skin_type: skinType,
+                    concerns,
+                    notes,
+                    phone,
+                    birthday: birthday.trim() || null,
+                    preferred_branch_id: preferredBranchId,
+                  })
+                }
+              />
+            </Card>
+
+            <View style={{ flexDirection: bp.isDesktop ? "row" : "column", gap: 16, marginTop: 18, alignItems: "flex-start" }}>
+              <Card style={{ flex: 1, width: bp.isDesktop ? undefined : "100%" }}>
+                <Eyebrow>Favourites</Eyebrow>
+                <Display size={24} style={{ marginTop: 5 }}>
+                  Your people & rituals
+                </Display>
+                <Body size={11.5} weight="700" color={t.inkSoft} style={{ marginTop: 14, marginBottom: 6 }}>
+                  Favourite stylists
+                </Body>
+                {favouriteStylists.length === 0 ? (
+                  <Body size={12} color={t.muted}>No favourite stylists yet — tap the heart on a stylist card and they will live here.</Body>
+                ) : (
+                  favouriteStylists.map(({ stylist, city }) => (
+                    <View key={stylist.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5 }}>
+                      <Ionicons name="heart" size={14} color={t.primary} />
+                      <Body size={12.5} color={t.ink}>
+                        {stylist.name}
+                        {city ? ` · ${city}` : ""}
+                      </Body>
+                    </View>
+                  ))
+                )}
+                <Body size={11.5} weight="700" color={t.inkSoft} style={{ marginTop: 14, marginBottom: 6 }}>
+                  Favourite services
+                </Body>
+                {favouriteServices.length === 0 ? (
+                  <Body size={12} color={t.muted}>No favourite services yet — tap the heart on any service card.</Body>
+                ) : (
+                  favouriteServices.map((service) => (
+                    <Pressable key={service.id} accessibilityRole="button" onPress={() => openService(service)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5, minHeight: 30 }}>
+                      <Ionicons name="heart" size={14} color={t.primary} />
+                      <Body size={12.5} color={t.ink}>
+                        {service.name}
+                      </Body>
+                    </Pressable>
+                  ))
+                )}
+              </Card>
+
+              <Card style={{ flex: 1, width: bp.isDesktop ? undefined : "100%" }}>
+                <Eyebrow>Visit history</Eyebrow>
+                <Display size={24} style={{ marginTop: 5 }}>
+                  Recent visits & feedback
+                </Display>
+                {recentVisits.length === 0 ? (
+                  <Body size={12} color={t.muted} style={{ marginTop: 8 }}>
+                    Completed visits will appear here with their stylist and branch.
+                  </Body>
+                ) : (
+                  <View style={{ marginTop: 10 }}>
+                    {recentVisits.map((visit) => (
+                      <View key={visit.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5 }}>
+                        <Ionicons name="checkmark-circle-outline" size={15} color={t.primary} />
+                        <Body size={12.5} color={t.ink}>
+                          {visit.service.name} · {visit.stylist.name} · {formatDate(visit.date)}
+                        </Body>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <Body size={11.5} weight="700" color={t.inkSoft} style={{ marginTop: 14, marginBottom: 6 }}>
+                  Your feedback ({myFeedback.length})
+                </Body>
+                {myFeedback.length === 0 ? (
+                  <Body size={12} color={t.muted}>No feedback yet — share a rating from the Reviews tab.</Body>
+                ) : (
+                  myFeedback.slice(0, 3).map((entry) => (
+                    <Body key={entry.id} size={12} color={t.inkSoft} style={{ paddingVertical: 3 }}>
+                      {"★".repeat(entry.rating)}
+                      {entry.comment ? ` — ${entry.comment}` : entry.suggestion ? ` — “${entry.suggestion}”` : ""}
+                    </Body>
+                  ))
+                )}
+                <Button title="Reviews & feedback" small kind="outline" style={{ marginTop: 12 }} onPress={() => go("Reviews")} icon="star-outline" />
+              </Card>
+            </View>
+
+            <Card style={{ marginTop: 18 }}>
+              <Eyebrow>Family profiles</Eyebrow>
+              <Display size={26} style={{ marginTop: 5 }}>
+                Book for someone you love
+              </Display>
+              <Body size={12} color={t.muted} style={{ marginTop: 7 }}>
+                Family members keep their own preferences and appointments stay under your account in this demo.
+              </Body>
+              <View style={{ marginTop: 14, gap: 4 }}>
+                {familyMembers.length === 0 ? (
+                  <Body size={12.5} color={t.muted}>No family members yet — add one below.</Body>
+                ) : (
+                  familyMembers.map((member) => (
+                    <View key={member.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.border }}>
+                      <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.primarySoft, alignItems: "center", justifyContent: "center" }}>
+                        <Body size={12} weight="700" color={t.primary}>
+                          {initials(member.name)}
+                        </Body>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Body size={13} weight="700" color={t.ink}>
+                          {member.name} · {member.relation}
+                        </Body>
+                        {member.notes ? (
+                          <Body size={11} color={t.muted}>
+                            {member.notes}
+                          </Body>
+                        ) : null}
+                      </View>
+                      <Button
+                        title="Book for"
+                        small
+                        kind="outline"
+                        onPress={() => {
+                          setAttendeeName(member.name);
+                          notify(`Booking for ${member.name} — pick a service to continue.`);
+                          go("Explore");
+                        }}
+                      />
+                      <Button
+                        title="Edit"
+                        small
+                        kind="ghost"
+                        onPress={() => {
+                          setEditingFamilyId(member.id);
+                          setFamilyName(member.name);
+                          setFamilyRelation(member.relation);
+                          setFamilyNotes(member.notes);
+                        }}
+                      />
+                      <Button
+                        title="Remove"
+                        small
+                        kind="ghost"
+                        onPress={() =>
+                          ask({
+                            title: `Remove ${member.name}?`,
+                            message: "Their family profile will be deleted from this device. Past appointments stay in your history.",
+                            confirmLabel: "Remove",
+                            destructive: true,
+                            onConfirm: () => void deleteFamilyMember(member.id),
+                          })
+                        }
+                      />
+                    </View>
+                  ))
+                )}
+              </View>
+              <View style={{ marginTop: 16 }}>
+                <Field label="Name" value={familyName} onChangeText={setFamilyName} placeholder="Full name" icon="person-outline" />
+                <Field label="Relation" value={familyRelation} onChangeText={setFamilyRelation} placeholder="e.g. Mother, Partner, Daughter" icon="people-outline" />
+                <Field label="Preferences" value={familyNotes} onChangeText={setFamilyNotes} placeholder="Hair type, sensitivities, favourites…" icon="create-outline" />
+                <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
+                  <Button
+                    title={editingFamilyId ? "Save member" : "Add family member"}
+                    small
+                    disabled={familyName.trim().length < 2}
+                    onPress={() =>
+                      void saveFamilyMember({
+                        id: editingFamilyId ?? undefined,
+                        name: familyName.trim(),
+                        relation: familyRelation.trim() || "Family",
+                        notes: familyNotes.trim(),
+                      }).then(() => {
+                        setFamilyName("");
+                        setFamilyRelation("");
+                        setFamilyNotes("");
+                        setEditingFamilyId(null);
+                      })
+                    }
+                  />
+                  {editingFamilyId ? (
+                    <Button
+                      title="Cancel edit"
+                      small
+                      kind="ghost"
+                      onPress={() => {
+                        setEditingFamilyId(null);
+                        setFamilyName("");
+                        setFamilyRelation("");
+                        setFamilyNotes("");
+                      }}
+                    />
+                  ) : null}
+                </View>
+              </View>
+            </Card>
+
             <View style={{ marginTop: 18 }}>
+              <MenuRow icon="gift-outline" title="Rewards & loyalty" subtitle={loyalty ? `${loyalty.points} demo points · ${loyalty.tier} tier` : "Points, tiers and coupons"} onPress={() => go("Rewards")} />
+              <MenuRow icon="notifications-outline" title="Notifications" subtitle="In-app demo messages about your visits" onPress={() => go("Notifications")} />
+              <MenuRow icon="sparkles-outline" title="AI beauty assistant" subtitle="Local demo recommendations from your preferences" onPress={() => go("Assistant")} />
+              <MenuRow icon="star-outline" title="Reviews & feedback" subtitle="Rate services and stylists, vote on new ideas" onPress={() => go("Reviews")} />
               <MenuRow icon="calendar-outline" title="My appointments" subtitle="Upcoming, past and cancelled visits" onPress={() => go("Bookings")} />
               <MenuRow icon="sparkles-outline" title="Virtual try-on" subtitle="Preview hairstyles, colours and beauty looks on your photo" onPress={() => go("TryOn")} />
               <MenuRow icon="pricetag-outline" title="Offers" subtitle="Currently active offers from the salon API" onPress={() => go("Offers")} />
@@ -262,7 +547,7 @@ export function ProfileScreen() {
                 onPress={() =>
                   app.ask({
                     title: "Account & privacy",
-                    message: "Bookings are visible only to your account and salon administrators. This demo does not collect payment details, loyalty points or reviews.",
+                    message: "This is a local-first demo: your profile, bookings, favourites, family profiles, demo points and feedback are stored only on this device (AsyncStorage). No payment details are collected and nothing is sent to a server.",
                     confirmLabel: "Understood",
                     onConfirm: () => undefined,
                   })
@@ -282,9 +567,9 @@ export function ProfileScreen() {
             </Card>
 
             <DemoNote center>
-              Membership and prepaid card details on the About screen are published reference information only. This demo
-              does not manage card balances, loyalty tiers, saved cards or verified ratings — those would need real
-              business data and backend support.
+              Loyalty points, tiers and coupons in this demo are fictional sample data stored on this device — they are
+              not a real Naturals membership and cannot be spent in salon. Membership cards on the About screen remain
+              published reference information.
             </DemoNote>
           </>
         )}

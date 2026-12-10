@@ -163,6 +163,49 @@ export function HomeScreen() {
   return (
     <PageShell>
       <View style={{ paddingTop: bp.isMobile ? 20 : 38 }}>
+        {user ? (
+          <Card style={{ marginBottom: 16, backgroundColor: t.primarySoft, borderColor: t.primaryBorder }}>
+            {(() => {
+              const hour = new Date().getHours();
+              const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+              const nextBooking = app.upcomingBookings[0];
+              const favouriteStylist = app.favouriteStylistIds.length
+                ? Object.values(app.staffBySalon).flat().find((person) => person.id === app.favouriteStylistIds[0])
+                : undefined;
+              const lastVisit = app.bookings.find((b) => b.status === "completed");
+              return (
+                <View style={{ flexDirection: bp.isDesktop ? "row" : "column", gap: 14, alignItems: bp.isDesktop ? "center" : "flex-start" }}>
+                  <View style={{ flex: 1 }}>
+                    <Body size={10.5} weight="700" color={t.primary} style={{ letterSpacing: 1.1 }}>
+                      {`${greeting.toUpperCase()}, ${user.name.split(" ")[0].toUpperCase()}`}
+                    </Body>
+                    <Display size={bp.isMobile ? 24 : 30} style={{ marginTop: 5 }}>
+                      {nextBooking ? `Next: ${nextBooking.service.name}` : lastVisit ? `Rebook your ${lastVisit.service.name}?` : "Plan your next ritual"}
+                    </Display>
+                    <Body size={12} color={t.muted} style={{ marginTop: 5 }}>
+                      {nextBooking
+                        ? `${nextBooking.salon.name} · ${nextBooking.date} at ${nextBooking.start_time} with ${nextBooking.stylist.name}`
+                        : lastVisit
+                          ? `Last visit ${lastVisit.date} with ${lastVisit.stylist.name} at ${lastVisit.salon.name} — one tap to start again.`
+                          : "Pick a treatment and a stylist — your favourites and preferences personalise the suggestions."}
+                      {favouriteStylist ? ` Favourite stylist: ${favouriteStylist.name}.` : ""}
+                      {app.loyalty ? ` You have ${app.loyalty.points} demo points (${app.loyalty.tier}).` : ""}
+                    </Body>
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
+                    {nextBooking ? (
+                      <Button title="Rebook this service" small onPress={() => app.startBooking(nextBooking.service)} icon="refresh-outline" />
+                    ) : lastVisit ? (
+                      <Button title="Rebook last visit" small onPress={() => app.startBooking(lastVisit.service)} icon="refresh-outline" />
+                    ) : null}
+                    <Button title="Ask assistant" small kind="outline" onPress={() => app.go("Assistant")} icon="sparkles-outline" />
+                    {app.loyalty ? <Button title="Rewards" small kind="ghost" onPress={() => app.go("Rewards")} icon="gift-outline" /> : null}
+                  </View>
+                </View>
+              );
+            })()}
+          </Card>
+        ) : null}
         <PromoCarousel
           section={section}
           heroUri={heroUri}
@@ -174,6 +217,18 @@ export function HomeScreen() {
           onCampaignAction={handleCampaignAction}
           active={app.tab === "Home" && !app.bookingOpen}
         />
+        <Card style={{ marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: t.primarySoft, borderColor: t.primaryBorder }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.primary, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="location" size={18} color={t.primaryText} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Body size={9} weight="700" color={t.primary} style={{ letterSpacing: 1 }}>YOUR CURRENT BRANCH</Body>
+              <Body size={12.5} weight="700" color={t.ink} numberOfLines={1}>{selectedSalon ? `${selectedSalon.name} (${selectedSalon.city})` : "Choose salon branch"}</Body>
+            </View>
+          </View>
+          <Button title="Change branch" small kind="outline" onPress={() => app.go("Salons")} icon="storefront-outline" />
+        </Card>
         {appSettings.promo_banner_enabled ? (
           <Card style={{ marginTop: 16, flexDirection: bp.isDesktop ? "row" : "column", alignItems: bp.isDesktop ? "center" : "flex-start", justifyContent: "space-between", gap: 14, backgroundColor: t.surfaceAlt }}>
             <View style={{ flex: 1 }}>
